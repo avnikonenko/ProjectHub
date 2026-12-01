@@ -27,7 +27,14 @@ Setup reports when an existing Codex registration limits the available
 ProjectHub tools. Review the profile's tool restrictions if you need more access.
 
 With ProjectHub running, open a fresh session in that profile and ask it to list
-your ProjectHub projects or read a project briefing.
+your ProjectHub projects or read a project briefing. When the assistant launches
+the MCP server on the ProjectHub host, it connects directly. Local MCP access
+needs no manual sandbox configuration, shell proxy, or approval for shell network
+access. The assistant may still apply its own approval rules to MCP tools.
+
+Managed and remote sessions need a launcher that exposes the MCP server. If
+the server runs in a separate environment, it needs an authorized connection to
+the ProjectHub host.
 
 ### Register MCP manually
 
@@ -57,12 +64,6 @@ User scope shares the server across repositories in your Claude Code profile.
 Open a new session and ask it to list your ProjectHub projects, then read the
 briefing for the project you name. The listing commands above verify
 registration. Reading a briefing verifies that the server can reach the app.
-
-When the assistant launches the MCP server on the ProjectHub host, the server
-connects to the app directly. The assistant's shell needs no ProjectHub network
-proxy. Managed and remote sessions need a launcher that exposes this local MCP
-server. If the launcher starts the server in a separate environment, it needs
-an authorized connection to the ProjectHub host.
 
 | What you can do | MCP tools |
 | --- | --- |
@@ -166,6 +167,10 @@ an association. After an uncertain response, check both projects before retrying
 Existing generated reports remain unchanged until explicitly refreshed.
 
 ## Advanced setup for sandboxed Codex sessions
+
+Use these steps if you run the ProjectHub CLI directly from a sandboxed Codex
+shell and the connection is blocked. For local MCP access, follow
+[Connect ProjectHub to your assistant](#connect-projecthub-to-your-assistant).
 
 The CLI connects to ProjectHub on `127.0.0.1` using the configured port
 (`8766` by default). If `projecthub projects` works from your regular terminal

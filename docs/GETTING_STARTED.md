@@ -66,7 +66,8 @@ assistant profile you want to connect. From a source checkout, use
 `PATH`.
 
 Start ProjectHub, open a fresh session in the same assistant profile, and ask
-it to list your ProjectHub projects. [Terminal-agent setup and troubleshooting](TERMINAL_AGENTS.md#connect-projecthub-to-your-assistant)
+it to list your ProjectHub projects. Local MCP access needs no manual sandbox
+changes or shell proxy setup. [Terminal-agent setup and troubleshooting](TERMINAL_AGENTS.md#connect-projecthub-to-your-assistant)
 
 ## Upgrade ProjectHub
 

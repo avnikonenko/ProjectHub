@@ -142,10 +142,10 @@ Use the [source installation](#install-the-latest-code-from-git) or a newer
 wheel that includes `connect`. The v0.2.8 wheel predates this command.
 
 Run `projecthub connect --agent codex` or `projecthub connect --agent claude`
-once in a regular terminal on the ProjectHub machine. This optional setup
-registers the local MCP server and installs the ProjectHub skill for your
-assistant. With ProjectHub running, open a new session using the same profile
-and try these prompts.
+once per assistant profile in a regular terminal on the ProjectHub machine.
+This registers the local MCP server and installs the ProjectHub skill. Local
+MCP access needs no manual sandbox changes or shell proxy setup. With ProjectHub
+running, open a new session using the same profile and try these prompts.
 
 - “Read ProjectHub context for Project X.”
 - “Save this explanation as a note in Project X.”
@@ -156,7 +156,7 @@ In Codex, you can also manage Codex session links.
 
 - “Link this session to Project X.”
 - “Unlink this session from Project X.”
-- “Find all codex sessions related to X and link them to Project X.”
+- “List the Codex sessions linked to Project X.”
 
 <details>
 <summary>Optional terminal commands</summary>
