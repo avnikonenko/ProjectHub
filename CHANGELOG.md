@@ -4,6 +4,8 @@ Add user-facing changes under Unreleased. Move them into a dated version section
 
 ## Unreleased
 
+- Clarify software responsibilities in Scheme Architecture and show evidence-backed decisions, validation, and handoffs in Workflow and Focused Scheme.
+
 ## [0.2.8] - 2026-11-25
 
 - Keep saved dependency purpose explanations visible in Scheme for matching declarations from the same repository.

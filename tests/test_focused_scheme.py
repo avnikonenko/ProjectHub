@@ -62,6 +62,9 @@ def test_focused_route_saves_instruction_and_cited_graph_separately(database, mo
             assert schema['properties']['edges']['maxItems'] == 0
             assert nodes['items']['properties']['source_ids']['items']['enum'] == ['repo:search']
             assert f'Limit the node count to {self.node_limit} and the edge count to 0.' in prompt
+            assert 'include outside context only where it affects that scope' in prompt
+            assert 'Keep downstream actions with their owner' in prompt
+            assert 'A compatibility check does not imply broader validation' in prompt
             assert json.loads(prompt.splitlines()[-2])['user_instruction'] == calls[-1]
             return json.dumps(self.response)
 

@@ -412,6 +412,10 @@ def test_generation_calls_once_and_preserves_saved_snapshot_on_failure(tmp_path,
             assert 'primary end-to-end' in prompt
             assert 'Do not substitute the workflow for generating this Scheme' in prompt
             # Prompt contract only: semantic diagram quality is evaluated with real generation.
+            assert 'Architecture shows software responsibilities and interfaces' in prompt
+            assert 'where responsibility passes to an external system' in prompt
+            assert 'where a configuration, mode, or policy first affects' in prompt
+            assert 'show its condition and supported outcome paths' in prompt
             assert 'project-capability level' in prompt
             assert 'domain-language labels supported by the evidence' in prompt
             assert 'represent their purpose rather than giving each command a node' in prompt

@@ -7,9 +7,10 @@ results makes no AI request.
 
 ## Views
 
-- **Architecture** shows components and relationships. Expand **Code structure**
-  for the selected repository tree.
-- **Workflow** shows stages, inputs, outputs, and execution order.
+- **Architecture** shows components, their responsibilities, and the interfaces
+  or data they share. Expand **Code structure** for the selected repository tree.
+- **Workflow** shows stages, inputs, outputs, and execution order. It includes
+  choices, review steps, and validation outcomes when the evidence supports them.
 - **Dependencies** shows tools, libraries, declared versions, and their roles.
 - **Focused Scheme** diagrams a specific part of the project from an instruction you provide.
 
@@ -79,8 +80,9 @@ Open **Scheme → Focused Scheme**, describe the part you want to understand,
 then click **Generate focused scheme**. For example, ask how imported
 conversations reach search results, including storage and indexing.
 
-The generator prioritizes evidence relevant to your instruction and cites the
-sources that support the diagram. Name a file to prioritize it. Supported build
+The generator prioritizes and cites evidence relevant to your instruction.
+When a scenario spans tools or services, the diagram can show what each owns
+and what passes between them. Name a file to prioritize it. Supported build
 files, SQL schemas, and YAML files contribute structural excerpts with values
 omitted. A bare filename prefers the tracked source, and a repository-relative
 path selects the exact file. Named Python files can use a longer bounded read
