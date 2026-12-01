@@ -7,8 +7,28 @@ agent tool calls and the ProjectHub CLI for terminal commands. The optional
 
 ## Connect ProjectHub to your assistant
 
-Start ProjectHub and run one of these commands in a regular terminal on the
-same machine. They register a local MCP server over standard input and output.
+Run one of these commands in a regular terminal on the ProjectHub machine.
+Each registers the local MCP server and installs the `projecthub-notes` skill.
+Use a ProjectHub build that includes `connect` and install the chosen assistant first.
+
+```bash
+projecthub connect --agent codex
+# Or, for Claude Code:
+projecthub connect --agent claude
+```
+
+Run setup with the same configuration you use to launch the assistant, including
+`CODEX_HOME` or `CLAUDE_CONFIG_DIR` if you set one. You only need to connect once
+per profile. Running `connect` invokes the chosen assistant's registration
+command. Conflicting server registrations and skill installations are preserved.
+
+With ProjectHub running, open a fresh session in that profile and ask it to list
+your ProjectHub projects or read a project briefing.
+
+### Register MCP manually
+
+Use the assistant's own registration command if you launch it through a custom
+profile manager or want to register MCP and install the skill separately.
 
 **Codex**
 
@@ -54,7 +74,8 @@ to write a note, change a TODO, or change a session association.
 
 ## Install the optional skill
 
-Run `projecthub install-skill` to install the skill for each assistant whose
+If you registered MCP manually or want to use the ProjectHub CLI with the
+skill, run `projecthub install-skill` for each assistant whose
 executable is on your `PATH`. If it finds neither `codex` nor `claude`, it
 reports that no assistants were detected.
 

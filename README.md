@@ -136,12 +136,13 @@ ProjectHub runs locally. AI generation sends selected project context to your ch
 
 Open **Coverage** below a generated result to see what evidence was included and what was missed.
 
-## Terminal-agent skill
+## Connect a terminal assistant
 
-The optional skill lets Codex and Claude Code read project context and manage notes
-and TODOs on request. Run `projecthub install-skill` to install it for any assistants
-found on your `PATH`. Use `--agent codex` or `--agent claude` to select one explicitly.
-With ProjectHub running, open a new session in your chosen assistant and try these prompts.
+Run `projecthub connect --agent codex` or `projecthub connect --agent claude`
+once in a regular terminal on the ProjectHub machine. This optional setup
+registers the local MCP server and installs the ProjectHub skill for your
+assistant. With ProjectHub running, open a new session using the same profile
+and try these prompts.
 
 - “Read ProjectHub context for Project X.”
 - “Save this explanation as a note in Project X.”

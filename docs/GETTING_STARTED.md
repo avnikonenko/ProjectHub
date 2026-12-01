@@ -45,6 +45,27 @@ projecthub
 
 Keep the checkout. If `projecthub` is outside your `PATH`, run `bash scripts/projecthub`.
 
+## Connect a terminal assistant (optional)
+
+With Codex or Claude Code already installed, run one setup command in a regular
+terminal on the ProjectHub machine:
+
+```bash
+projecthub connect --agent codex
+# Or, for Claude Code:
+projecthub connect --agent claude
+```
+
+This registers the local ProjectHub MCP server and installs the
+`projecthub-notes` skill for the chosen assistant. Use a ProjectHub build
+that includes `connect`. If you use multiple assistant profiles, run it once
+in each profile you want to connect. From a source checkout, use
+`bash scripts/projecthub connect --agent codex` if `projecthub` is outside your
+`PATH`.
+
+Start ProjectHub, open a fresh session in the same assistant profile, and ask
+it to list your ProjectHub projects. [Terminal-agent setup and troubleshooting](TERMINAL_AGENTS.md#connect-projecthub-to-your-assistant)
+
 ## Upgrade ProjectHub
 
 Stop ProjectHub and install the new version using the same method. For a wheel

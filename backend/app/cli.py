@@ -1,9 +1,11 @@
 """Local ProjectHub entry point; configuration is applied before app startup."""
 import argparse
 from contextlib import ExitStack
+import json
 import os
 from pathlib import Path
 from shutil import which
+import subprocess
 import sys
 
 from .config import ConfigError, create_config, load_settings
@@ -59,7 +61,48 @@ def _link_skill(source, agent):
     return 0
 
 
-def main(argv=None):
+def _connect_agent(argv, executable):
+    parser = argparse.ArgumentParser(prog='projecthub connect',
+                                     description='Install the ProjectHub skill and register local MCP tools.')
+    parser.add_argument('--agent', required=True, choices=_SKILL_AGENTS)
+    agent = parser.parse_args(argv).agent
+    binary = which(agent)
+    if binary is None:
+        print(f'projecthub: Install {agent} and make it available on PATH first.', file=sys.stderr)
+        return 1
+    command = str(Path(executable).absolute())
+    try:
+        if agent == 'codex':
+            status = subprocess.run([binary, 'mcp', 'list', '--json'], capture_output=True,
+                                    text=True, check=True, timeout=30)
+            existing = next((server for server in json.loads(status.stdout)
+                             if server['name'] == 'projecthub'), None)
+            if existing is not None:
+                transport = existing.get('transport', {})
+                if (not existing.get('enabled') or transport.get('type') != 'stdio'
+                        or transport.get('args') != ['mcp']
+                        or Path(transport.get('command', '')).resolve() != Path(command).resolve()):
+                    print('projecthub: The existing Codex ProjectHub registration was preserved. '
+                          'Review it with codex mcp get projecthub.', file=sys.stderr)
+                    return 1
+            registration = None if existing else [binary, 'mcp', 'add', 'projecthub', '--', command, 'mcp']
+        else:
+            registration = [binary, 'mcp', 'add', '--scope', 'user', '--transport', 'stdio',
+                            'projecthub', '--', command, 'mcp']
+        if _install_skill(['--agent', agent]):
+            return 1
+        if registration:
+            subprocess.run(registration, capture_output=True, check=True, timeout=30)
+    except (OSError, ValueError, TypeError, KeyError, subprocess.SubprocessError):
+        print(f'projecthub: Could not register ProjectHub with {agent}. Check profile permissions '
+              f'and any existing registration with {agent} mcp get projecthub.', file=sys.stderr)
+        return 1
+    print(f'ProjectHub MCP is registered with {agent}. With ProjectHub running, open a new session '
+          'in the same profile and ask it to list your ProjectHub projects.')
+    return 0
+
+
+def main(argv=None, *, executable=None):
     argv = list(sys.argv[1:] if argv is None else argv)
     if argv and argv[0] == 'mcp':
         argparse.ArgumentParser(prog='projecthub mcp',
@@ -73,9 +116,11 @@ def main(argv=None):
         return agent_main(argv)
     if argv and argv[0] == 'install-skill':
         return _install_skill(argv[1:])
+    if argv and argv[0] == 'connect':
+        return _connect_agent(argv[1:], executable or sys.argv[0])
     parser = argparse.ArgumentParser(
         prog='projecthub', description='Start or configure your local ProjectHub workspace.',
-        epilog='Project commands: projects, context, read, search, note, todo, session, mcp. '
+        epilog='Project commands: connect, projects, context, read, search, note, todo, session, mcp. '
                'Use projecthub COMMAND --help for details.',
     )
     parser.add_argument('command', nargs='?', choices=('start', 'config', 'install-skill', 'help'), default='start',
