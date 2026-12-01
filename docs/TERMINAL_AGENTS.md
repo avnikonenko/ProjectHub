@@ -21,6 +21,8 @@ Run setup with the same configuration you use to launch the assistant, including
 `CODEX_HOME` or `CLAUDE_CONFIG_DIR` if you set one. You only need to connect once
 per profile. Running `connect` invokes the chosen assistant's registration
 command. Conflicting server registrations and skill installations are preserved.
+Setup reports when an existing Codex registration limits the available
+ProjectHub tools. Review the profile's tool restrictions if you need more access.
 
 With ProjectHub running, open a fresh session in that profile and ask it to list
 your ProjectHub projects or read a project briefing.

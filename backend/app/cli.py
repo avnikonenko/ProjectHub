@@ -61,6 +61,23 @@ def _link_skill(source, agent):
     return 0
 
 
+def _register_claude(binary, command):
+    registration = subprocess.run(
+        [binary, 'mcp', 'add', '--scope', 'user', '--transport', 'stdio', 'projecthub', '--', command, 'mcp'],
+        capture_output=True, text=True, timeout=30)
+    if not registration.returncode:
+        return True
+    if 'MCP server projecthub already exists in user config' not in registration.stderr.splitlines():
+        registration.check_returncode()
+    existing = subprocess.run([binary, 'mcp', 'get', 'projecthub'], capture_output=True,
+                              text=True, check=True, timeout=30)
+    fields = dict(line[2:].split(': ', 1) for line in existing.stdout.splitlines()
+                  if line.startswith('  ') and not line.startswith('   ') and ': ' in line)
+    return (fields.get('Scope') == 'User config (available in all your projects)'
+            and fields.get('Type') == 'stdio' and fields.get('Args') == 'mcp'
+            and Path(fields.get('Command', '')).resolve() == Path(command).resolve())
+
+
 def _connect_agent(argv, executable):
     parser = argparse.ArgumentParser(prog='projecthub connect',
                                      description='Install the ProjectHub skill and register local MCP tools.')
@@ -85,13 +102,27 @@ def _connect_agent(argv, executable):
                     print('projecthub: The existing Codex ProjectHub registration was preserved. '
                           'Review it with codex mcp get projecthub.', file=sys.stderr)
                     return 1
+                details = subprocess.run([binary, 'mcp', 'get', 'projecthub', '--json'],
+                                         capture_output=True, text=True, check=True, timeout=30)
+                config = json.loads(details.stdout)
+                from scripts.projecthub_mcp import TOOLS
+
+                enabled = config.get('enabled_tools')
+                disabled = config.get('disabled_tools') or []
+                if (enabled is not None and TOOLS.keys() - set(enabled)) or TOOLS.keys() & set(disabled):
+                    print('projecthub: The existing Codex ProjectHub registration limits which tools are available. '
+                          'Its tool restrictions were preserved. Review it with codex mcp get projecthub.',
+                          file=sys.stderr)
+                    return 1
             registration = None if existing else [binary, 'mcp', 'add', 'projecthub', '--', command, 'mcp']
-        else:
-            registration = [binary, 'mcp', 'add', '--scope', 'user', '--transport', 'stdio',
-                            'projecthub', '--', command, 'mcp']
         if _install_skill(['--agent', agent]):
             return 1
-        if registration:
+        if agent == 'claude':
+            if not _register_claude(binary, command):
+                print('projecthub: The existing Claude Code ProjectHub registration was preserved. '
+                      'Review it with claude mcp get projecthub.', file=sys.stderr)
+                return 1
+        elif registration:
             subprocess.run(registration, capture_output=True, check=True, timeout=30)
     except (OSError, ValueError, TypeError, KeyError, subprocess.SubprocessError):
         print(f'projecthub: Could not register ProjectHub with {agent}. Check profile permissions '
