@@ -113,7 +113,9 @@ It does not establish that the information is current or independently verified.
 An exact project name can replace the ID: `--project 'Project X'`.
 
 Both assistants can save a Markdown note or add or complete a TODO.
-In Codex, you can also link the current session to a named project.
+Both can also manage Codex session links through MCP, using the exact thread ID
+when linking. The CLI can pick up the current Codex thread from `CODEX_THREAD_ID`.
+Manage Claude Code session links in [ProjectHub Sources](GETTING_STARTED.md#link-a-local-session).
 
 ## Read more when needed
 
@@ -148,6 +150,10 @@ current instructions, and report stale, conflicting or missing information.
 Generation and writing still require a separate user request.
 
 ## Manage Codex session associations
+
+Codex and Claude Code can both call the MCP tools in the table above. These
+tools operate on Codex threads. Use ProjectHub's **Sources** tab to link,
+refresh, or remove a Claude Code session.
 
 ```bash
 projecthub session list --project-id 1 --include-unlinked

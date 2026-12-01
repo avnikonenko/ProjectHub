@@ -151,11 +151,15 @@ running, open a new session using the same profile and try these prompts.
 - “Add a TODO to Project X: test the import.”
 - “Mark ‘test the import’ finished in Project X.”
 
-In Codex, you can also manage Codex session links.
+Either assistant can manage **Codex session links** through ProjectHub MCP.
+Give it the exact Codex thread ID for a new link.
 
-- “Link this session to Project X.”
-- “Unlink this session from Project X.”
+- “Link Codex thread THREAD_ID to Project X.”
+- “Unlink Codex thread THREAD_ID from Project X.”
 - “List the Codex sessions linked to Project X.”
+
+For **Claude Code sessions**, use **Sources → Link session** in ProjectHub.
+Use **Refresh session** or **Remove session** in Sources to manage a saved link.
 
 <details>
 <summary>Optional terminal commands</summary>
