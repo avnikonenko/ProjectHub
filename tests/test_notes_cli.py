@@ -1,5 +1,6 @@
 import json
 from types import SimpleNamespace
+from urllib.error import URLError
 
 import pytest
 
@@ -90,6 +91,61 @@ def test_failed_post_is_not_retried(monkeypatch):
     monkeypatch.setattr(notes_cli, 'request', request)
     assert notes_cli.main(['note', 'add', '--project-id', '1', '--title', 'Finding', '--content', 'Text']) == 1
     assert calls == ['GET', 'POST']
+
+
+@pytest.mark.parametrize('method,error,expected,check_saved', [
+    ('GET', URLError(PermissionError()), 'this session permits local connections', False),
+    ('GET', URLError(ConnectionRefusedError()), 'app is running and the configured port matches', False),
+    ('GET', URLError(TimeoutError()), 'timed out', False),
+    ('POST', TimeoutError(), 'timed out', True),
+    ('POST', ValueError('invalid JSON'), 'Could not confirm the response', True),
+])
+def test_request_reports_local_connection_failure(monkeypatch, method, error, expected, check_saved):
+    monkeypatch.delenv('PROJECTHUB_USE_LOCAL_PROXY', raising=False)
+    monkeypatch.setenv('PROJECTHUB_PORT', '9876')
+
+    def fail_open(req, timeout):
+        raise error
+
+    monkeypatch.setattr(notes_cli, 'build_opener', lambda *handlers: SimpleNamespace(open=fail_open))
+    with pytest.raises(ValueError, match=expected) as failure:
+        notes_cli.request(method, '/projects')
+    assert '127.0.0.1:9876' in str(failure.value)
+    assert ('before retrying' in str(failure.value)) == check_saved
+
+
+def test_projecthub_proxy_defaults_to_direct_connections(monkeypatch):
+    monkeypatch.delenv('PROJECTHUB_USE_LOCAL_PROXY', raising=False)
+    monkeypatch.setattr(notes_cli, 'getproxies', lambda: pytest.fail('Direct mode must ignore proxies'))
+    assert notes_cli.projecthub_proxy().proxies == {}
+
+
+def test_projecthub_proxy_connects_directly_if_no_http_proxy_is_supplied(monkeypatch):
+    monkeypatch.setenv('PROJECTHUB_USE_LOCAL_PROXY', '1')
+    monkeypatch.setattr(notes_cli, 'getproxies', lambda: {})
+    assert notes_cli.projecthub_proxy().proxies == {}
+
+
+@pytest.mark.parametrize('proxy', [
+    'http://example.test:3128', 'https://127.0.0.1:3128',
+    'http://user:password@127.0.0.1:3128', 'http://127.0.0.1:65536',
+])
+def test_projecthub_proxy_rejects_addresses_other_than_loopback_http(monkeypatch, proxy):
+    monkeypatch.setenv('PROJECTHUB_USE_LOCAL_PROXY', '1')
+    monkeypatch.setattr(notes_cli, 'getproxies', lambda: {'http': proxy})
+    with pytest.raises(ValueError, match='requires a trusted local HTTP proxy') as failure:
+        notes_cli.projecthub_proxy()
+    assert 'password' not in str(failure.value)
+
+
+def test_projecthub_proxy_requires_loopback_to_use_proxy(monkeypatch):
+    monkeypatch.setenv('PROJECTHUB_USE_LOCAL_PROXY', '1')
+    monkeypatch.setattr(notes_cli, 'getproxies', lambda: {'http': 'http://127.0.0.1:3128'})
+    monkeypatch.setattr(notes_cli, 'proxy_bypass', lambda host: True)
+    with pytest.raises(ValueError, match='bypass list excludes 127.0.0.1'):
+        notes_cli.projecthub_proxy()
+    monkeypatch.setattr(notes_cli, 'proxy_bypass', lambda host: False)
+    assert notes_cli.projecthub_proxy().proxies == {'http': 'http://127.0.0.1:3128'}
 
 
 @pytest.mark.parametrize('command,expected', [

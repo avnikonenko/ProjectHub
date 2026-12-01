@@ -1,5 +1,6 @@
 """Local terminal bridge for ProjectHub notes, TODOs, and linked sessions."""
 import argparse
+from functools import partial
 import json
 import os
 from pathlib import Path
@@ -7,7 +8,7 @@ import re
 import sys
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
-from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
+from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener, getproxies, proxy_bypass
 
 MAX_CONTENT = 200_000
 
@@ -17,24 +18,50 @@ class NoRedirect(HTTPRedirectHandler):
         return None
 
 
+def projecthub_proxy():
+    if os.environ.get('PROJECTHUB_USE_LOCAL_PROXY') != '1':
+        return ProxyHandler({})
+    proxy = getproxies().get('http', '')
+    if not proxy:
+        return ProxyHandler({})
+    match = re.fullmatch(r'http://127\.0\.0\.1:([0-9]{1,5})/?', proxy)
+    if not match or not 1 <= int(match[1]) <= 65535:
+        raise ValueError('PROJECTHUB_USE_LOCAL_PROXY requires a trusted local HTTP proxy at http://127.0.0.1:<port>.')
+    if proxy_bypass('127.0.0.1'):
+        raise ValueError('The proxy bypass list excludes 127.0.0.1. Remove that exclusion to use the local proxy.')
+    return ProxyHandler({'http': proxy})
+
+
 def request(method, path, payload=None):
     from backend.app.config import load_settings
     # Settings validation already checks the port. Preserve its actual error:
     # an invalid profile, budget or config file is not a port problem.
     port = load_settings().port
     data = None if payload is None else json.dumps(payload).encode('utf-8')
-    req = Request(f'http://127.0.0.1:{port}/api{path}', data=data, method=method,
+    endpoint = f'127.0.0.1:{port}'
+    req = Request(f'http://{endpoint}/api{path}', data=data, method=method,
                   headers={'Content-Type': 'application/json'})
+    opener = build_opener(projecthub_proxy(), NoRedirect())
     try:
-        with build_opener(ProxyHandler({}), NoRedirect()).open(req, timeout=15) as response:
+        with opener.open(req, timeout=15) as response:
             return json.load(response)
     except HTTPError as exc:
         if method == 'POST' and exc.code >= 500:
             raise ValueError('ProjectHub returned a server error. Check Notes, TODO, or Sources before retrying; the item may have been saved.') from exc
         raise ValueError(f'ProjectHub rejected the request (HTTP {exc.code}).') from exc
     except (URLError, TimeoutError, OSError, ValueError) as exc:
-        raise ValueError('Could not confirm the ProjectHub response. Start ProjectHub if needed. '
-                         'For a submission, check Notes, TODO, or Sources before retrying to avoid a duplicate.') from exc
+        reason = exc.reason if isinstance(exc, URLError) else exc
+        if isinstance(reason, PermissionError):
+            raise ValueError(f'Access to ProjectHub at {endpoint} was denied. '
+                             'Check whether this session permits local connections.') from exc
+        if isinstance(reason, ConnectionRefusedError):
+            raise ValueError(f'ProjectHub refused the connection at {endpoint}. '
+                             'Check that the app is running and the configured port matches.') from exc
+        message = (f'ProjectHub at {endpoint} timed out.' if isinstance(reason, TimeoutError)
+                   else f'Could not confirm the response from ProjectHub at {endpoint}.')
+        if method == 'POST':
+            message += ' Check Notes, TODO, or Sources before retrying to avoid a duplicate.'
+        raise ValueError(message) from exc
 
 
 def resolve_project(projects, args):
@@ -123,8 +150,9 @@ def parser():
     return root
 
 
-def main(argv=None):
+def main(argv=None, *, output=None, errors=None):
     args = parser().parse_args(argv)
+    emit = partial(print, file=output if output is not None else sys.stdout)
     try:
         if args.command in ('context', 'read', 'search'):
             if args.project_id is not None and args.project_id <= 0:
@@ -153,11 +181,11 @@ def main(argv=None):
                 if args.record_id is not None:
                     values['record_id'] = args.record_id
                 path = base + '/agent/read?' + urlencode(values)
-            print(json.dumps(request('GET', path), ensure_ascii=False))
+            emit(json.dumps(request('GET', path), ensure_ascii=False))
             return 0
         if args.command == 'projects':
             projects = request('GET', '/projects?compact=true')
-            print(json.dumps([{'id': p['id'], 'name': p['name']} for p in projects], ensure_ascii=False))
+            emit(json.dumps([{'id': p['id'], 'name': p['name']} for p in projects], ensure_ascii=False))
             return 0
         if args.command == 'todo' and args.action in ('complete', 'done'):
             if args.todo_id <= 0:
@@ -177,7 +205,7 @@ def main(argv=None):
             if (not isinstance(result, dict) or result.get('id') != args.todo_id
                     or result.get('project_id') != project['id'] or result.get('status') != 'completed'):
                 raise ValueError('Could not confirm completion. Check projecthub todo list --all before retrying.')
-            print(json.dumps({'todo_id': args.todo_id, 'project_id': project['id'],
+            emit(json.dumps({'todo_id': args.todo_id, 'project_id': project['id'],
                               'project': project['name'], 'status': 'completed',
                               'already_completed': already_completed}, ensure_ascii=False))
             return 0
@@ -211,7 +239,7 @@ def main(argv=None):
             if not isinstance(rows, list) or any(not isinstance(row, dict) for row in rows):
                 raise ValueError('Unexpected session list response.')
             if args.action == 'list':
-                print(json.dumps({'project_id': project['id'], 'sessions': rows}, ensure_ascii=False))
+                emit(json.dumps({'project_id': project['id'], 'sessions': rows}, ensure_ascii=False))
                 return 0
             if args.action in ('unlink', 'move'):
                 matches = [row for row in rows if (row.get('thread_id') == session if session is not None
@@ -231,7 +259,7 @@ def main(argv=None):
                             or result['id'] != existing['id'] or result.get('project_id') != target_project['id']
                             or result.get('thread_id') != existing['thread_id'] or result.get('is_linked') is not True):
                         raise ValueError('Could not confirm the move. Check Sources in both projects before retrying.')
-                    print(json.dumps({'session_id': result['id'], 'thread_id': result['thread_id'],
+                    emit(json.dumps({'session_id': result['id'], 'thread_id': result['thread_id'],
                                       'project_id': target_project['id'], 'project': target_project['name'],
                                       'from_project_id': project['id'], 'from_project': project['name'],
                                       'title': result.get('title', '')}, ensure_ascii=False))
@@ -242,7 +270,7 @@ def main(argv=None):
                         or result['id'] != existing['id'] or result.get('project_id') != project['id']
                         or result.get('thread_id') != existing['thread_id'] or result.get('is_linked') is not False):
                     raise ValueError('Could not confirm unlinking. Check Sources or projecthub session list --include-unlinked before retrying.')
-                print(json.dumps({'session_id': result['id'], 'thread_id': result['thread_id'],
+                emit(json.dumps({'session_id': result['id'], 'thread_id': result['thread_id'],
                                   'project_id': project['id'], 'project': project['name'],
                                   'title': result.get('title', ''), 'already_unlinked': already_unlinked}, ensure_ascii=False))
                 return 0
@@ -257,7 +285,7 @@ def main(argv=None):
                     or result.get('is_linked') is not True):
                 raise ValueError('Unexpected session response. Check Sources or projecthub session list before retrying; '
                                  'the session may already be linked.')
-            print(json.dumps({'session_id': result['id'], 'thread_id': session, 'project_id': project['id'],
+            emit(json.dumps({'session_id': result['id'], 'thread_id': session, 'project_id': project['id'],
                               'project': project['name'], 'title': result.get('title', ''),
                               'already_linked': existing is not None}, ensure_ascii=False))
             return 0
@@ -267,7 +295,7 @@ def main(argv=None):
             items = request('GET', f"/projects/{project['id']}/{collection}")
             if args.command == 'todo' and not args.all:
                 items = [item for item in items if item['status'] != 'completed']
-            print(json.dumps({'project_id': project['id'], collection: items}, ensure_ascii=False))
+            emit(json.dumps({'project_id': project['id'], collection: items}, ensure_ascii=False))
             return 0
         title = args.title.strip()
         if not title or len(title) > 500:
@@ -289,7 +317,7 @@ def main(argv=None):
             if (not isinstance(result, dict) or not isinstance(result.get('id'), int)
                     or result.get('project_id') != project['id']):
                 raise ValueError('Unexpected TODO response. Check TODO before retrying; the item may have been saved.')
-            print(json.dumps({'todo_id': result['id'], 'project_id': project['id'], 'project': project['name']}, ensure_ascii=False))
+            emit(json.dumps({'todo_id': result['id'], 'project_id': project['id'], 'project': project['name']}, ensure_ascii=False))
             return 0
         if args.file:
             with args.file.open(encoding='utf-8') as stream:
@@ -311,11 +339,11 @@ def main(argv=None):
         if (not isinstance(result, dict) or not isinstance(result.get('id'), int)
                 or result.get('project_id') != project['id'] or result.get('kind') != 'ai_note'):
             raise ValueError('Unexpected note response. Check Notes before retrying; the note may have been saved.')
-        print(json.dumps({'note_id': result['id'], 'project_id': project['id'],
+        emit(json.dumps({'note_id': result['id'], 'project_id': project['id'],
                           'project': project['name'], 'kind': 'ai_note'}, ensure_ascii=False))
         return 0
     except (ValueError, OSError) as exc:
-        print(f'projecthub: {exc}', file=sys.stderr)
+        print(f'projecthub: {exc}', file=errors if errors is not None else sys.stderr)
         return 1
 
 

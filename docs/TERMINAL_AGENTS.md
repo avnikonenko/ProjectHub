@@ -1,8 +1,56 @@
 # Project context for terminal agents
 
-Use the included `projecthub-notes` skill with Codex or Claude Code to read
-saved project context before continuing work. ProjectHub must be running.
-Reading saved information makes no AI request and does not change records.
+Connect Codex or Claude Code to a running local ProjectHub instance to read
+saved project context, add notes, and manage TODOs. Use the local MCP server for
+agent tool calls and the ProjectHub CLI for terminal commands. The optional
+`projecthub-notes` skill guides the assistant through both workflows.
+
+## Connect ProjectHub to your assistant
+
+Start ProjectHub and run one of these commands in a regular terminal on the
+same machine. They register a local MCP server over standard input and output.
+
+**Codex**
+
+```bash
+codex mcp add projecthub -- "$(command -v projecthub)" mcp
+codex mcp list
+```
+
+Run the registration with the Codex profile you launch for your sessions.
+Codex saves the server in that profile's configuration. [Codex MCP setup](https://developers.openai.com/codex/mcp)
+
+**Claude Code**
+
+```bash
+claude mcp add --scope user --transport stdio projecthub -- "$(command -v projecthub)" mcp
+claude mcp list
+```
+
+User scope shares the server across repositories in your Claude Code profile.
+[Claude Code MCP setup](https://code.claude.com/docs/en/mcp#option-3-add-a-local-stdio-server)
+
+Open a new session and ask it to list your ProjectHub projects, then read the
+briefing for the project you name. The listing commands above verify
+registration. Reading a briefing verifies that the server can reach the app.
+
+When the assistant launches the MCP server on the ProjectHub host, the server
+connects to the app directly. The assistant's shell needs no ProjectHub network
+proxy. Managed and remote sessions need a launcher that exposes this local MCP
+server. If the launcher starts the server in a separate environment, it needs
+an authorized connection to the ProjectHub host.
+
+| What you can do | MCP tools |
+| --- | --- |
+| Find a project and read its saved briefing | `list_projects`, `project_context` |
+| Read pages of saved records and search project context | `read_project`, `search_project` |
+| Save a Markdown note | `add_note` |
+| Add a TODO with optional notes or complete an existing TODO | `add_todo`, `complete_todo` |
+| Inspect and change Codex session associations | `list_sessions`, `link_session`, `unlink_session`, `move_session` |
+
+ProjectHub's read tools return existing saved data. They make no AI generation
+request and do not change records. Ask explicitly when you want the assistant
+to write a note, change a TODO, or change a session association.
 
 ## Install the optional skill
 
@@ -21,6 +69,9 @@ run `projecthub install-skill --agent codex claude`.
 For Claude Code the installer uses `CLAUDE_CONFIG_DIR` if set, with the skill
 under `skills/projecthub-notes` in that directory. Both installers preserve
 existing skills. Open a new session in the assistant you installed it for.
+
+If you use the CLI from a sandboxed Codex shell, see
+[Advanced setup for sandboxed Codex sessions](#advanced-setup-for-sandboxed-codex-sessions).
 
 ## Start with a briefing
 
@@ -88,3 +139,63 @@ original project. Project names can replace IDs with
 `--project` and `--target-project`. Resolve duplicate session names before changing
 an association. After an uncertain response, check both projects before retrying.
 Existing generated reports remain unchanged until explicitly refreshed.
+
+## Advanced setup for sandboxed Codex sessions
+
+The CLI connects to ProjectHub on `127.0.0.1` using the configured port
+(`8766` by default). If `projecthub projects` works from your regular terminal
+but fails inside Codex, check the session's local network permission. A Linux
+network sandbox may also report a refused connection because its loopback
+interface is separate from the host's.
+
+Use a ProjectHub build with support for `PROJECTHUB_USE_LOCAL_PROXY`. If you
+installed an earlier build, update ProjectHub before applying this setup.
+
+For ongoing access, configure the user-level Codex profile once. Use
+`~/.codex/config.toml`, or `config.toml` in the active `CODEX_HOME` if you use
+a separate Codex profile. Merge these keys into your existing TOML tables.
+Keep the top-level `default_permissions` key above the tables. If you already
+use a named permission profile, add the network settings to that profile and
+keep its existing filesystem and domain rules.
+
+```toml
+default_permissions = "projecthub-local"
+
+[features]
+network_proxy = true
+
+[permissions.projecthub-local]
+extends = ":workspace"
+
+[permissions.projecthub-local.network]
+enabled = true
+
+[permissions.projecthub-local.network.domains]
+"127.0.0.1" = "allow"
+
+[shell_environment_policy.set]
+PROJECTHUB_USE_LOCAL_PROXY = "1"
+```
+
+The allow rule applies to the loopback IP across ports. With this opt-in, the
+ProjectHub CLI accepts the HTTP proxy supplied by the session only at a literal
+`http://127.0.0.1:<port>` address. Leave the proxy address managed by Codex.
+The CLI connects directly when the environment supplies no HTTP proxy.
+If the session has a `NO_PROXY` rule matching `127.0.0.1`, remove that
+exclusion from the Codex session environment so its requests use the proxy.
+
+Restart Codex with the same profile. With ProjectHub running, ask Codex to run
+`projecthub projects` from any local repository. New sessions using the same
+configuration inherit it. Codex launches using legacy `sandbox_mode` settings
+or `--sandbox` can override named permission profiles. If a managed policy
+controls networking, ask its administrator to allow the loopback destination
+and apply the proxy opt-in for the intended sessions. A cloud session has its
+own loopback interface and needs a separately configured connection to your
+machine. [Codex permission profiles and local network rules](https://learn.chatgpt.com/docs/permissions#local-and-private-networks)
+
+If the session still cannot connect, run `codex sandbox -- projecthub projects`
+from a regular terminal using the same profile. This checks the local Codex
+sandbox. If it succeeds while the interactive session fails, check whether the
+interactive session runs through a different launcher, remote worker, or
+managed permission policy. The opt-in lets the CLI use a proxy the session
+already supplies. Codex assigns the proxy address when it starts the sandbox.

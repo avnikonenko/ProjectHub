@@ -126,9 +126,9 @@ class BuildModules(build_py):
     def find_package_modules(self, package, package_dir):
         modules = super().find_package_modules(package, package_dir)
         if package == "scripts":
-            # The installed CLI needs this bridge. Other scripts serve checkout
-            # development or test workflows and are kept out of the package.
-            return [entry for entry in modules if entry[1] in {"notes_cli", "__init__"}]
+            # Ship the CLI and MCP bridge. Keep checkout development and test scripts out.
+            runtime_modules = {"__init__", "notes_cli", "mcp_protocol", "projecthub_mcp"}
+            return [entry for entry in modules if entry[1] in runtime_modules]
         return modules
 
 

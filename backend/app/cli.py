@@ -61,6 +61,12 @@ def _link_skill(source, agent):
 
 def main(argv=None):
     argv = list(sys.argv[1:] if argv is None else argv)
+    if argv and argv[0] == 'mcp':
+        argparse.ArgumentParser(prog='projecthub mcp',
+                                description='Serve saved project tools over local MCP stdio.').parse_args(argv[1:])
+        from scripts.projecthub_mcp import main as mcp_main
+
+        return mcp_main()
     if argv and argv[0] in _AGENT_COMMANDS:
         from scripts.notes_cli import main as agent_main
 
@@ -69,7 +75,7 @@ def main(argv=None):
         return _install_skill(argv[1:])
     parser = argparse.ArgumentParser(
         prog='projecthub', description='Start or configure your local ProjectHub workspace.',
-        epilog='Project commands: projects, context, read, search, note, todo, session. '
+        epilog='Project commands: projects, context, read, search, note, todo, session, mcp. '
                'Use projecthub COMMAND --help for details.',
     )
     parser.add_argument('command', nargs='?', choices=('start', 'config', 'install-skill', 'help'), default='start',
