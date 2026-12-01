@@ -4,6 +4,13 @@ Add user-facing changes under Unreleased. Move them into a dated version section
 
 ## Unreleased
 
+## [0.2.9] - 2026-12-01
+
+- Connect a local Codex or Claude Code profile with `projecthub connect`. It registers ProjectHub's MCP tools and installs the ProjectHub skill.
+- Use MCP to read and search saved project context, add notes and TODOs, complete TODOs, and manage Codex session links. Local MCP works without a shell network proxy.
+- Clarify CLI connection errors and support an opt-in local proxy for commands run from sandboxed shells.
+- Download Scheme diagrams as PNG or JPEG.
+
 - Clarify software responsibilities in Scheme Architecture and show evidence-backed decisions, validation, and handoffs in Workflow and Focused Scheme.
 - Prioritize named Python functions and include relevant SQL search evidence in Focused Scheme.
 

@@ -9,9 +9,8 @@ agent tool calls and the ProjectHub CLI for terminal commands. The optional
 
 Run one of these commands in a regular terminal on the ProjectHub machine.
 Each registers the local MCP server and installs the `projecthub-notes` skill.
-Install the chosen assistant first. The v0.2.8 wheel predates the MCP server and
-`connect`. Use the [source installation](GETTING_STARTED.md#install-from-source)
-or a newer wheel that includes them.
+Install the chosen assistant first. Use the [v0.2.9 wheel](GETTING_STARTED.md#install-a-wheel)
+or the [source installation](GETTING_STARTED.md#install-from-source).
 
 ```bash
 projecthub connect --agent codex

@@ -52,7 +52,7 @@ code references, or unclear steps. [Scheme guide](docs/SCHEME.md#ask-about-this-
 
 ### Install a wheel
 
-For most users, start with the [v0.2.8 wheel](https://github.com/avnikonenko/ProjectHub/releases/download/v0.2.8/projecthub_local-0.2.8-py3-none-any.whl).
+For most users, start with the [v0.2.9 wheel](https://github.com/avnikonenko/ProjectHub/releases/download/v0.2.9/projecthub_local-0.2.9-py3-none-any.whl).
 ProjectHub runs on Linux, requires **Python 3.11+**, and includes a web interface.
 Open a terminal in the download directory. Pick pipx or Conda and use the
 filename you downloaded. [Other releases](https://github.com/avnikonenko/ProjectHub/releases)
@@ -60,7 +60,7 @@ filename you downloaded. [Other releases](https://github.com/avnikonenko/Project
 **With pipx** ([install pipx](https://pipx.pypa.io/latest/how-to/install-pipx.html) if needed)
 
 ```bash
-pipx install ./projecthub_local-0.2.8-py3-none-any.whl
+pipx install ./projecthub_local-0.2.9-py3-none-any.whl
 projecthub
 ```
 
@@ -73,7 +73,7 @@ in a separate Conda environment.
 ```bash
 conda create -n projecthub -c conda-forge python=3.12 pip
 conda activate projecthub
-python -m pip install ./projecthub_local-0.2.8-py3-none-any.whl
+python -m pip install ./projecthub_local-0.2.9-py3-none-any.whl
 projecthub
 ```
 
@@ -138,8 +138,7 @@ Open **Coverage** below a generated result to see what evidence was included and
 
 ## Connect a terminal assistant
 
-Use the [source installation](#install-the-latest-code-from-git) or a newer
-wheel that includes `connect`. The v0.2.8 wheel predates this command.
+Use the [v0.2.9 wheel](#install-a-wheel) or the [source installation](#install-the-latest-code-from-git).
 
 Run `projecthub connect --agent codex` or `projecthub connect --agent claude`
 once per assistant profile in a regular terminal on the ProjectHub machine.
