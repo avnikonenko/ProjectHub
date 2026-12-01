@@ -138,6 +138,9 @@ Open **Coverage** below a generated result to see what evidence was included and
 
 ## Connect a terminal assistant
 
+Use the [source installation](#install-the-latest-code-from-git) or a newer
+wheel that includes `connect`. The v0.2.8 wheel predates this command.
+
 Run `projecthub connect --agent codex` or `projecthub connect --agent claude`
 once in a regular terminal on the ProjectHub machine. This optional setup
 registers the local MCP server and installs the ProjectHub skill for your
