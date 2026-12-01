@@ -5,6 +5,7 @@ Add user-facing changes under Unreleased. Move them into a dated version section
 ## Unreleased
 
 - Clarify software responsibilities in Scheme Architecture and show evidence-backed decisions, validation, and handoffs in Workflow and Focused Scheme.
+- Prioritize named Python functions and include relevant SQL search evidence in Focused Scheme.
 
 ## [0.2.8] - 2026-11-25
 

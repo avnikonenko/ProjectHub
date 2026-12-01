@@ -118,6 +118,53 @@ def test_search_scope_supplies_projecthub_indexing_migration(tmp_path):
         engine.dispose()
 
 
+def test_focused_scope_preserves_named_handler_persistence_and_query_shape(tmp_path):
+    repo = repository(tmp_path)
+    routes = ['def create_app(app):']
+    for number in range(10):
+        routes.extend([
+            f'    @app.get("/records/search/{number}")',
+            f'    def search_records_{number}(query):',
+            '        if not query:',
+            '            raise ValueError("No query")',
+            '        return look_up(query)',
+        ])
+    routes.extend([
+        '    @app.post("/records")',
+        '    def save_record(db, project_id, payload):',
+        '        if not payload.ready:',
+        '            raise ValueError("Invalid record")',
+        '        record = Record(project_id=project_id, payload=payload, marker="SECRET_WRITE_VALUE")',
+        '        db.add(record)',
+        '        db.commit()',
+        '        return serialize(record)',
+    ])
+    (repo / 'routes.py').write_text('\n'.join(routes) + '\n')
+    (repo / 'queries.py').write_text(
+        'def find_records(db, project_id, query):\n'
+        '    return db.execute(text("SELECT \'SECRET_QUERY_VALUE\' FROM record_index " '
+        '"WHERE record_index MATCH :query AND project_id=:pid"), '
+        '{"query": query, "pid": project_id}).all()\n')
+    engine = setup(tmp_path, repo)
+    try:
+        scope = 'Trace save_record in routes.py and find_records in queries.py through persistence and indexed search.'
+        limits = (7500, 150_000, 50_000)
+        result = evidence.collect_evidence(engine, 1, limits, scope=scope)
+        excerpts = {source.get('path'): source['text'] for source in result['sources']}
+        for syntax in ('record = Record(', 'db.add(record)', 'db.commit()'):
+            number = next(index for index, line in enumerate(routes, 1) if syntax in line)
+            assert any(line.startswith(f'L{number}: ') and syntax in line
+                       for line in excerpts['routes.py'].splitlines())
+        query = next(line for line in excerpts['queries.py'].splitlines()
+                     if 'SELECT FROM record_index WHERE record_index MATCH' in line)
+        assert query.startswith('L2: ') and 'project_id=:pid' in query
+        assert 'SECRET_WRITE_VALUE' not in json.dumps(result)
+        assert 'SECRET_QUERY_VALUE' not in json.dumps(result)
+        assert sum(len(source['text']) for source in result['sources']) <= limits[0]
+    finally:
+        engine.dispose()
+
+
 def test_scope_matches_common_word_families_and_prefers_exact_words():
     scope = evidence._EvidenceScope('Show how cached search is retrieved')
     assert scope.score('cache retrieval') > scope.score('search') > 0

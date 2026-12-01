@@ -36,7 +36,7 @@ from .scheme_migration_sql import compact_migration_sql, migration_sql_declarati
 from .scheme_named_files import named_file_excerpt, named_file_kind
 from .scheme_namelist import namelist_excerpt
 from .scheme_python_dependencies import local_python_modules, python_imports, setup_dependencies
-from .scheme_python_flow import (python_entrypoint_trace, python_flow_declarations, python_imported_symbols,
+from .scheme_python_flow import (named_python_flow, python_entrypoint_trace, python_flow_declarations, python_imported_symbols,
                                  python_route_return_calls)
 from .scheme_route_evidence import python_route_declarations
 from .scheme_cli_choices import cli_choice_rows
@@ -111,6 +111,10 @@ class _EvidenceScope:
         self.paths = {name.casefold(): name for name in names
                       if name and ('.' in PurePosixPath(name).name or named_file_kind(name)
                                    or _scheme_category(name) == 'docs')}
+        self.symbols = frozenset(name for name in re.findall(r'\b[A-Za-z_]\w*\b', value)
+                                 if '_' in name or _SCOPE_CAMEL_CASE.search(name))
+        self.symbols |= frozenset(quoted or called for quoted, called in
+                                  re.findall(r'`([A-Za-z_]\w*)`|\b([A-Za-z_]\w*)\s*(?=\()', value))
         self.excluded_references = set()
         self.preferred_basenames = {}
 
@@ -1191,11 +1195,12 @@ def _parse_python_excerpt(value, *, truncated):
 
 
 def _structural_excerpt(value, relative, *, focus=None, entrypoints=(), trace_imports=None, route_imports=None,
-                        named_python=False, admitted_handoffs=None, route_support=None, truncated=False):
+                        named_python=False, named_symbols=(), admitted_handoffs=None, route_support=None, truncated=False):
     """Bounded declarations, call syntax and selected structural details."""
     imports, declarations, calls, migration_sql, routes = [], [], [], [], []
     flow, workflow, choices, handoffs, route_owners = [], [], [], [], set()
     lifecycle, artifacts = [], []
+    symbol_flow = []
     relationships = {}
     if PurePosixPath(relative).suffix.lower() == '.py':
         parsed = _parse_python_excerpt(value, truncated=truncated)
@@ -1206,6 +1211,12 @@ def _structural_excerpt(value, relative, *, focus=None, entrypoints=(), trace_im
                 handoffs = local_handoff_rows(parsed, focus, shape=_predicate_shape, structured=relationships)
                 routes = python_route_declarations(parsed)
                 flow = python_flow_declarations(parsed, focus, predicate_shape=_predicate_shape)
+                if named_symbols:
+                    symbol_flow = named_python_flow(parsed, named_symbols, focus, predicate_shape=_predicate_shape)
+                if focus('SQL SQLite database indexed query search filter'):
+                    workflow = sorted((row for row in workflow_sql_rows(parsed, include_filters=True)
+                                       if row[1].startswith('SELECT ') and focus(row[1])),
+                                      key=lambda row: -focus(row[1]))[:3]
                 if named_python:
                     traced, _ = python_entrypoint_trace(parsed, entrypoints, predicate_shape=_predicate_shape,
                                                        distinguish_fixed_inputs=True)
@@ -1410,7 +1421,8 @@ def _structural_excerpt(value, relative, *, focus=None, entrypoints=(), trace_im
     route_calls = [row for row in calls if row[1].split(' uses call syntax:')[0].rsplit('.', 1)[-1] in route_owners]
     artifact_calls = [row for row in dict.fromkeys(artifacts) if row[1].startswith('Workflow artifact call ')]
     callback_calls = sorted((row for row in set(artifacts) if row[1].startswith('Workflow callback ')), reverse=True)
-    for rows, allowance, count in ((lifecycle, 360, 4),
+    for rows, allowance, count in ((symbol_flow, 680, 7),
+                                    (lifecycle, 360, 4),
                                     ([*artifact_calls, *callback_calls], 320, 2),
                                     (workflow, 480, 8),
                                     (ordered_routes, _MAX_FOCUSED_ROUTE_CHARS, 8),
@@ -1728,7 +1740,7 @@ def collect_evidence(engine, project_id, limits=None, *, scope=None, persist_cac
             file_omission_reasons.update(dict.fromkeys(eligible - marked_paths, f'metadata_{metadata_stop}'))
             paths = [relative for relative in paths if relative in marked_paths]
             candidates = [relative for relative in candidates if relative in marked_paths]
-        scope_identity = {'scope': focus.value, 'scope_policy': 18, 'requested_paths': sorted(focus.paths),
+        scope_identity = {'scope': focus.value, 'scope_policy': 19, 'requested_paths': sorted(focus.paths),
                           'selected_named_paths': sorted(requested_paths),
                           'excluded_references': sorted(focus.excluded_references)} if focus else {}
         key = _digest({'namespace': 'scheme-inspection-v16' if focus else 'scheme-inspection-v34', 'project_id': project_id,
@@ -1895,7 +1907,8 @@ def collect_evidence(engine, project_id, limits=None, *, scope=None, persist_cac
                     support_names = set()
                     roots = sorted(entrypoint_functions.get(relative, ()))
                     syntax = (_structural_excerpt(value, relative, focus=focus.score, named_python=named_python,
-                                                  admitted_handoffs=admitted_handoffs, truncated=truncated)
+                                                  named_symbols=focus.symbols, admitted_handoffs=admitted_handoffs,
+                                                  truncated=truncated)
                               if focus else _structural_excerpt(value, relative,
                                   entrypoints=roots, trace_imports=called_names,
                                   route_imports=returned_calls, route_support=support_names, truncated=truncated))

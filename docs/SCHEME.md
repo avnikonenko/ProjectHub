@@ -88,8 +88,10 @@ omitted. A bare filename prefers the tracked source, and a repository-relative
 path selects the exact file. Named Python files can use a longer bounded read
 to show entrypoint calls and relevant CLI choices. Named Fortran namelist
 templates can show which sections are active or commented out.
-Focused Python excerpts can also show where a call's local inputs come from,
-what guards apply, and whether a later call consumes its result. Conditional
+Name a Python function to prioritize its writes, returns, and nearby inputs.
+Search scopes can include FTS query shapes and bound filters, with SQL values
+omitted. Focused Python excerpts can also show where a call's local inputs come
+from, what guards apply, and whether a later call consumes its result. Conditional
 order, unresolved links, and evidence omitted for space are shown separately.
 For selected fully supplied handoffs, ProjectHub checks the relationship and
 both operation endpoints. An omitted or incorrect handoff can trigger the same

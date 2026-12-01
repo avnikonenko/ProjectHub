@@ -11,6 +11,8 @@ _MAX_SQL_CHARS = 65_536
 _MAX_ROWS = 32
 _QUERY = re.compile(r'\s*SELECT\b', re.I)
 _READ_RELATION = re.compile(rf'\b(?:FROM|JOIN)\s+({_SQL_NAME})(?![\w$.])', re.I)
+_JOIN_RELATION = re.compile(rf'\bJOIN\s+({_SQL_NAME})(?![\w$.])', re.I)
+_BOUND_EQUALITY = re.compile(r'\b([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)?)\s*=\s*(:[A-Za-z_]\w*)\b')
 _MATCH = re.compile(rf'(?<![\w$:])({_SQL_NAME})\s+MATCH\b', re.I)
 _INSERT = re.compile(
     rf'\s*INSERT(?:\s+OR\s+(?:ABORT|FAIL|IGNORE|REPLACE|ROLLBACK))?\s+INTO\s+({_SQL_NAME})(?=\s|\(|;|$)',
@@ -38,14 +40,23 @@ def _identifier(value):
     return '.'.join(part.strip().strip('"`[]').casefold() for part in value.split('.'))
 
 
-def _sql_rows(sql):
+def _sql_rows(sql, *, include_filters=False):
     masked = _mask_sql(sql)
     if _QUERY.match(masked):
         relations = {_identifier(match[1]) for match in _READ_RELATION.finditer(masked)}
         for match in _MATCH.finditer(masked):
             name = _identifier(match[1])
             if len(name) <= 160 and name in relations:
-                yield f'SELECT FROM {name} WHERE {name} MATCH'
+                summary = f'SELECT FROM {name} WHERE {name} MATCH'
+                if include_filters:
+                    joins = list(dict.fromkeys(_identifier(item[1]) for item in _JOIN_RELATION.finditer(masked)))[:2]
+                    filters = list(dict.fromkeys(f'{item[1]}={item[2]}'
+                                                 for item in _BOUND_EQUALITY.finditer(masked)))[:2]
+                    if joins:
+                        summary += ' | JOIN ' + ', '.join(joins)
+                    if filters:
+                        summary += ' | bound filters ' + ', '.join(filters)
+                yield summary
     elif match := _INSERT.match(masked):
         name = _identifier(match[1])
         if len(name) <= 160:
@@ -115,7 +126,7 @@ def _query_nodes(root, bindings, globals_, scope):
             pending.append((node.value, before, module_scope))
 
 
-def workflow_sql_rows(value):
+def workflow_sql_rows(value, *, include_filters=False):
     """Return line-numbered SQL shapes referenced by database executor calls."""
     try:
         parsed = value if isinstance(value, ast.Module) else ast.parse(value)
@@ -138,7 +149,7 @@ def workflow_sql_rows(value):
                         break
                     sql.append(piece[:_MAX_SQL_CHARS - size])
                     size += len(sql[-1])
-                for row in _sql_rows(''.join(sql)):
+                for row in _sql_rows(''.join(sql), include_filters=include_filters):
                     rows.setdefault(row, node.lineno)
                     if len(rows) >= _MAX_ROWS:
                         break

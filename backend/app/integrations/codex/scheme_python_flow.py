@@ -173,6 +173,47 @@ def _trace_body(statements, *, fold_conditions=False):
             pending.extend((child, guards) for child in reversed(list(ast.iter_child_nodes(node))))
 
 
+_BOUNDARY_CALLS = frozenset('add add_all commit execute executemany flush insert persist save scalars write'.split())
+
+
+def named_python_flow(parsed, symbols, focus, *, predicate_shape):
+    """Keep write inputs and outputs of explicitly named routines with their lexical guards."""
+    rows = []
+    for function in (node for node in ast.walk(parsed)
+                     if isinstance(node, _FUNCTIONS) and node.name in symbols):
+        body = [(node, guards) for node, guards in _trace_body(function.body) if isinstance(node, ast.stmt)]
+        inputs = set()
+        boundary = set()
+        for node, _ in body:
+            call = getattr(node, 'value', None)
+            if not isinstance(call, ast.Call):
+                continue
+            leaf = call.func.attr if isinstance(call.func, ast.Attribute) else getattr(call.func, 'id', '')
+            if leaf in _BOUNDARY_CALLS:
+                boundary.add(node)
+                inputs.update(arg.id for arg in call.args if isinstance(arg, ast.Name))
+        for node, guards in body:
+            statement, _ = _statement_shape(node, predicate_shape)
+            if isinstance(node, ast.Return) and isinstance(node.value, ast.Name):
+                statement = f'return {node.value.id}'
+            if not statement:
+                continue
+            target = node.targets[0] if isinstance(node, ast.Assign) else getattr(node, 'target', None)
+            supplies_input = isinstance(target, ast.Name) and target.id in inputs
+            if node in boundary:
+                call = node.value
+                direct = not call.args or isinstance(call.args[0], ast.Name)
+                priority = 0 if direct else 2
+            else:
+                priority = 0 if supplies_input else 1 if isinstance(node, ast.Return) else 3
+            guard = ' and '.join(('' if truth else 'else of ') + 'if ' + predicate_shape(test)
+                                 for test, truth in guards)
+            condition = f' under {guard}' if guard else ''
+            relevance = -focus(statement) if priority >= 2 else 0
+            rows.append((priority, relevance, node.lineno, f'Named Python flow {function.name}{condition}: {statement}'))
+    return [(line, statement) for _, _, line, statement in sorted(rows)[:_MAX_ROWS]]
+
+
 def _trace_receiver_types(body, classes, owner):
     assignments, stores = {}, set()
     for node, _ in body:
