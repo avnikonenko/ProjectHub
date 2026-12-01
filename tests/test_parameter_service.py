@@ -315,6 +315,15 @@ def test_missing_declarations_oversized_context_and_foreign_sources_make_no_ai_r
     assert manager.calls == 0
 
 
+def test_missing_repository_explains_how_to_enable_generation(engine):
+    manager = Manager()
+    before = saved_state(engine)
+    with pytest.raises(CodexError, match='No local Git repository is linked.*Edit overview'):
+        parameters.refresh_parameters(engine, 1, manager)
+    assert manager.calls == 0
+    assert saved_state(engine) == before
+
+
 def test_shared_generation_lock_prevents_parallel_writers(engine):
     generation_lock.acquire()
     try:

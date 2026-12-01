@@ -249,6 +249,9 @@ def refresh_parameters(engine, project_id, manager):
         evidence = collect_parameter_evidence(engine, project_id)
         _evidence(evidence, project_id)
         if not evidence['parameters']:
+            if evidence.get('repository_linked') is False:
+                raise CodexError('No local Git repository is linked to this project. Implementation Choices & Limits '
+                                 'needs repository code. Link a repository through Edit overview, then generate again.')
             raise CodexError('No supported parameter declarations were found in the inspected repository. The saved result is unchanged.')
         payload = {key: evidence[key] for key in ('parameters', 'sources', 'coverage')}
         try:

@@ -728,7 +728,8 @@ def collect_parameter_evidence(engine, project_id):
         project = require_project(db, project_id)
         repository_path = project.repository_path
     limitations = set()
-    result = {'parameters': [], 'sources': [], 'coverage': {'partial': False, 'limitations': [],
+    result = {'repository_linked': bool(repository_path),
+        'parameters': [], 'sources': [], 'coverage': {'partial': False, 'limitations': [],
         'freshness_unknown': False,
         'supported_formats': ['Python declarations', 'simple JSON configuration', 'simple TOML configuration', 'simple YAML mappings'],
         'unsupported_language_files': None,
