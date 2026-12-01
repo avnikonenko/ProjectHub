@@ -20,8 +20,8 @@ Focused Scheme for parameter details. A branch description may mention
 experimental status or a validation gap when the cited evidence supports it.
 Green marks entries, purple marks outputs, and blue marks other components.
 
-Use **Download PNG** or **Download JPEG** in the diagram controls to save the
-entire Architecture, Workflow, or Focused Scheme diagram at its current color theme.
+Open **Download** in the diagram controls and choose **PNG** or **JPEG** to save
+the entire Architecture, Workflow, or Focused Scheme diagram in its current color theme.
 
 ## Generate or refresh
 

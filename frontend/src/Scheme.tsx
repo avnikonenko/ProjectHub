@@ -75,6 +75,8 @@ function SchemeDiagram({ graph, filename }: { graph: SchemeGraph; filename: stri
   const container = useRef<HTMLDivElement>(null);
   const viewport = useRef<HTMLDivElement>(null);
   const viewer = useRef<HTMLDivElement>(null);
+  const downloadControl = useRef<HTMLDivElement>(null);
+  const downloadButton = useRef<HTMLButtonElement>(null);
   const [zoom, setZoom] = useState(1);
   const [fullscreen, setFullscreen] = useState(false);
   const [viewError, setViewError] = useState('');
@@ -82,6 +84,7 @@ function SchemeDiagram({ graph, filename }: { graph: SchemeGraph; filename: stri
   const [error, setError] = useState('');
   const [rendering, setRendering] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [downloadOpen, setDownloadOpen] = useState(false);
   const [theme, setTheme] = useState(() => document.documentElement.dataset.theme);
 
   function fitDiagram() {
@@ -116,6 +119,8 @@ function SchemeDiagram({ graph, filename }: { graph: SchemeGraph; filename: stri
   async function saveImage(format: SchemeImageFormat) {
     const svg = container.current?.querySelector('svg');
     if (!svg || exporting || rendering) return;
+    setDownloadOpen(false);
+    downloadButton.current?.focus();
     setExporting(true);
     setViewError('');
     try {
@@ -126,6 +131,15 @@ function SchemeDiagram({ graph, filename }: { graph: SchemeGraph; filename: stri
       setExporting(false);
     }
   }
+
+  useEffect(() => {
+    if (!downloadOpen) return;
+    function dismiss(event: PointerEvent) {
+      if (event.target instanceof Node && !downloadControl.current?.contains(event.target)) setDownloadOpen(false);
+    }
+    document.addEventListener('pointerdown', dismiss);
+    return () => document.removeEventListener('pointerdown', dismiss);
+  }, [downloadOpen]);
 
   useEffect(() => {
     function changed() {
@@ -146,6 +160,7 @@ function SchemeDiagram({ graph, filename }: { graph: SchemeGraph; filename: stri
     if (element) element.replaceChildren();
     setError('');
     setViewError('');
+    setDownloadOpen(false);
     setZoom(1);
     if (!graph.nodes.length || !graph.mermaid.trim()) { setRendering(false); return; }
     setRendering(true);
@@ -226,10 +241,22 @@ function SchemeDiagram({ graph, filename }: { graph: SchemeGraph; filename: stri
         aria-pressed={fullscreen} onClick={() => void toggleFullscreen()}>
         {fullscreen ? 'Exit fullscreen' : 'Fullscreen'}
       </button>
-      <button type="button" className="secondary" disabled={!available || exporting}
-        onClick={() => void saveImage('png')}>Download PNG</button>
-      <button type="button" className="secondary" disabled={!available || exporting}
-        onClick={() => void saveImage('jpeg')}>Download JPEG</button>
+      <div ref={downloadControl} className="generation-settings" onKeyDown={event => {
+        if (event.key === 'Escape' && downloadOpen) {
+          setDownloadOpen(false);
+          downloadButton.current?.focus();
+        }
+      }}>
+        <button ref={downloadButton} type="button" className="secondary" disabled={!available}
+          aria-disabled={exporting || undefined}
+          aria-expanded={downloadOpen} aria-controls={`scheme-download-${id}`}
+          onClick={() => { if (!exporting) setDownloadOpen(open => !open); }}>Download <span aria-hidden="true">▾</span></button>
+        <div id={`scheme-download-${id}`} className="generation-options project-export-options"
+          style={{ display: downloadOpen ? undefined : 'none' }}>
+          <button type="button" className="secondary" onClick={() => void saveImage('png')}>PNG</button>
+          <button type="button" className="secondary" onClick={() => void saveImage('jpeg')}>JPEG</button>
+        </div>
+      </div>
     </div>
     <p className="scheme-color-key"><span className="scheme-key-start">Start / entry</span><span className="scheme-key-step">Intermediate</span><span className="scheme-key-end">End / output</span></p>
     {rendering && <Feedback>Rendering diagram…</Feedback>}
