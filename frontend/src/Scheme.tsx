@@ -12,6 +12,7 @@ import { Empty, ErrorBox, label } from './ui';
 import { RevisionHistory } from './RevisionHistory';
 import { decodeSchemeText } from './SchemeText';
 import { schemeNodeRoles } from './schemeRoles';
+import { downloadSchemeImage, type SchemeImageFormat } from './schemeImage';
 import { AIResultHeader } from './AIResultHeader';
 import { SchemeResultCoverage, schemeInspectionForDisplay, type SchemeCoverage, type SchemeDiagnostics } from './SchemeInspectionDetails';
 import { SchemeKnowledgeContext } from './SchemeKnowledgeContext';
@@ -70,7 +71,7 @@ const freshnessLabels: Record<string, string> = {
   not_generated: 'Not generated',
 };
 
-function SchemeDiagram({ graph }: { graph: SchemeGraph }) {
+function SchemeDiagram({ graph, filename }: { graph: SchemeGraph; filename: string }) {
   const container = useRef<HTMLDivElement>(null);
   const viewport = useRef<HTMLDivElement>(null);
   const viewer = useRef<HTMLDivElement>(null);
@@ -80,6 +81,7 @@ function SchemeDiagram({ graph }: { graph: SchemeGraph }) {
   const id = useId().replace(/[^a-zA-Z0-9]/g, '');
   const [error, setError] = useState('');
   const [rendering, setRendering] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const [theme, setTheme] = useState(() => document.documentElement.dataset.theme);
 
   function fitDiagram() {
@@ -108,6 +110,20 @@ function SchemeDiagram({ graph }: { graph: SchemeGraph }) {
       }
     } catch {
       setViewError('Could not change fullscreen mode. Zoom controls are still available.');
+    }
+  }
+
+  async function saveImage(format: SchemeImageFormat) {
+    const svg = container.current?.querySelector('svg');
+    if (!svg || exporting || rendering) return;
+    setExporting(true);
+    setViewError('');
+    try {
+      await downloadSchemeImage(svg, filename, format);
+    } catch {
+      setViewError(`Could not download the diagram as ${format.toUpperCase()}.`);
+    } finally {
+      setExporting(false);
     }
   }
 
@@ -210,6 +226,10 @@ function SchemeDiagram({ graph }: { graph: SchemeGraph }) {
         aria-pressed={fullscreen} onClick={() => void toggleFullscreen()}>
         {fullscreen ? 'Exit fullscreen' : 'Fullscreen'}
       </button>
+      <button type="button" className="secondary" disabled={!available || exporting}
+        onClick={() => void saveImage('png')}>Download PNG</button>
+      <button type="button" className="secondary" disabled={!available || exporting}
+        onClick={() => void saveImage('jpeg')}>Download JPEG</button>
     </div>
     <p className="scheme-color-key"><span className="scheme-key-start">Start / entry</span><span className="scheme-key-step">Intermediate</span><span className="scheme-key-end">End / output</span></p>
     {rendering && <Feedback>Rendering diagram…</Feedback>}
@@ -428,7 +448,7 @@ function FocusedScheme({ base, generation, visible, onGenerating, schemeLimitsNo
         <p className="focused-scheme-instruction">{snapshot.instruction}</p>
         {snapshot.generation && <SavedGeneration generation={snapshot.generation} />}
       </details>
-      {!!snapshot.graph.nodes.length && <SchemeDiagram graph={snapshot.graph} />}
+      {!!snapshot.graph.nodes.length && <SchemeDiagram graph={snapshot.graph} filename="focused-scheme" />}
       <p><AIEmphasis text={snapshot.graph.explanation} /></p>
       {!!snapshot.graph.nodes.length && <GraphEvidence graph={snapshot.graph} numbers={numbers} prefix={prefix} sources={snapshot.sources} />}
       {!!snapshot.sources.length && <details className="scheme-sources">
@@ -619,7 +639,7 @@ export function Scheme({ base, repositoryPath, generation, visible, onGenerating
     </details>
     {!loading && !snapshot && view !== 'Dependencies' && <Empty>No saved Scheme. Select Scheme on the Generate tab to create one.</Empty>}
     {!focused && view !== 'Dependencies' && graph && <>
-      {!!graph.nodes.length && <SchemeDiagram graph={graph} />}
+      {!!graph.nodes.length && <SchemeDiagram graph={graph} filename={view === 'Workflow' ? 'scheme-workflow' : 'scheme-architecture'} />}
       <p><AIEmphasis text={graph.explanation} /></p>
       {!!graph.nodes.length && <>
         <small>Observed: evidence found. Behavior untested.</small>
